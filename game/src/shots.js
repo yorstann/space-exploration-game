@@ -1,17 +1,19 @@
-// The screenshot scenes behind ?shot=start|play|scan|end. Each one plays the
-// real rules forward from a fresh world for a fixed number of steps, steered by
-// a simple autopilot (turn toward the nearest unsurveyed site, thrust when
-// lined up, scan in range, refuel at Haven when the tanks run low), so every
-// frame is what a real flight looks like — and the same seed always gives the
-// same frame.
-import { STEP } from './config.js';
+// The screenshot scenes behind ?shot=play|scan|dock|end. Each one plays the
+// real rules forward from a fresh world, steered by a simple autopilot (turn
+// toward the nearest unsurveyed site, thrust when lined up, scan in range,
+// crack a fuel pod or refuel at Haven when the tanks run low), so every frame
+// is what a real flight looks like — and the same seed always gives the same
+// frame. Every scene is gameplay: no title card, no full-screen text box.
+// The camera pulls back for the shots (zoom < 1), so the cover shows the
+// star, several worlds and the whole HUD in one frame.
+import { REFUEL_RANGE, STEP } from './config.js';
 import { EVENT_DISCOVERY, EVENT_OVER } from './world.js';
-import { SCREEN_OVER, SCREEN_PLAY, SCREEN_TITLE } from './render.js';
+import { SCREEN_OVER, SCREEN_PLAY } from './render.js';
 
-const START_SECONDS = 5;
-const PLAY_AFTER_FIRST_FIND_SECONDS = 2;
-const PLAY_LIMIT_SECONDS = 120;
-const SCAN_SECONDS = 40;
+const PLAY_LIMIT_SECONDS = 240;
+const PLAY_AFTER_THIRD_FIND_SECONDS = 1.2;
+const SCAN_LIMIT_SECONDS = 300;
+const DOCK_LIMIT_SECONDS = 300;
 const END_LIMIT_SECONDS = 600;
 
 function angleDiff(a, b) {
@@ -21,15 +23,33 @@ function angleDiff(a, b) {
   return d;
 }
 
-// Steer the Kestrel like a careful pilot: nearest unsurveyed site, Haven when
-// fuel is low, scan the moment a site is in range.
-function autopilot(world) {
+// Steer the Kestrel like a careful pilot: nearest unsurveyed site, a fuel pod
+// or Haven when the tanks run low, scan the moment a site is in range.
+// `forceId` pins the target to one site (the scan scene flies to the Shard).
+// `preferHaven` skips the pods and flies straight home on low fuel (the dock
+// scene wants the station, not a pod).
+function autopilot(world, forceId = null, preferHaven = false) {
   const state = world.state;
   const ship = state.ship;
   let target = null;
-  if (state.fuel < 45) {
-    target = state.sites[0];
-  } else {
+  if (forceId !== null) {
+    target = state.sites.find((s) => s.id === forceId) ?? null;
+  }
+  if (target === null && state.fuel < 40) {
+    if (preferHaven) {
+      target = state.sites[0];
+    } else {
+      // A pod beats the long haul home when one is close enough to reach.
+      let bestPod = null;
+      let bestD = 700;
+      for (const pod of state.pods) {
+        const d = Math.hypot(pod.x - ship.x, pod.y - ship.y);
+        if (d < bestD) { bestD = d; bestPod = pod; }
+      }
+      target = bestPod ?? state.sites[0];
+    }
+  }
+  if (target === null) {
     let bestD = Infinity;
     for (const site of state.sites) {
       if (site.surveyed || site.id === 'haven') continue;
@@ -45,48 +65,90 @@ function autopilot(world) {
   const err = angleDiff(want, ship.angle);
   const turn = err > 0.1 ? 1 : err < -0.1 ? -1 : 0;
   // Coast once up to speed: burning the whole way there wastes the tanks.
+  // Pods have no id and must be flown right up to (60 units); sites stop
+  // at scan range instead, so the cutoff depends on what is targeted.
+  // The speed cap shrinks as the target nears, so the ship arrives instead
+  // of circling it at full speed and never closing in.
   const speed = Math.hypot(ship.vx, ship.vy);
-  const thrust = Math.abs(err) < 0.55 && dist > 110 && speed < 320 ? 1 : 0;
+  const stopDist = target.id === undefined ? 70 : 110;
+  const cap = Math.min(320, 60 + dist * 0.5);
+  const thrust = Math.abs(err) < 0.55 && dist > stopDist && speed < cap ? 1 : 0;
   const near = world.nearestSite(ship.x, ship.y, true);
   const scan = near !== null && near.distance < 250 && state.scan === null;
   return { thrust, turn, nav: false, scan, pause: false, confirm: false, click: null };
 }
 
 /**
- * Set `world` to the named scene (start, play, scan or end; any other name is
- * start) and return the screen to draw over it and the best score to show.
+ * Set `world` to the named scene (play, scan, dock or end; any other name is
+ * play) and return the screen to draw over it, the best score to show, and
+ * the camera zoom for the shot.
  */
 export function stageShot(name, world) {
   world.reset();
-  if (name !== 'play' && name !== 'scan' && name !== 'end') {
-    for (let index = 0; index < START_SECONDS / STEP; index += 1) {
-      world.step(STEP, { thrust: 0, turn: 0, nav: false, scan: false, pause: false, confirm: false, click: null });
-    }
-    return { screen: SCREEN_TITLE, best: 0 };
-  }
-  // The play scene freezes just after the first discovery lands, so the cover
-  // shows the banner, the planet and the log entry all at once.
+  // The cover freezes just after the third discovery lands, banner still up,
+  // log already three lines deep, pulled back to show the Reach around it.
+  // The pilot is mid-route to the next world by then, so the frame waits
+  // until the ship swings past Helion — the star in the frame is what makes
+  // the cover a place, not a void — and gives up after three seconds so the
+  // banner is always still up when the freeze lands.
   if (name === 'play') {
+    let finds = 0;
     let afterFind = -1;
     for (let index = 0; index < PLAY_LIMIT_SECONDS / STEP; index += 1) {
       const events = world.step(STEP, autopilot(world));
       if (events & EVENT_OVER) break;
-      if (afterFind < 0 && events & EVENT_DISCOVERY) afterFind = 0;
-      else if (afterFind >= 0) {
+      if (events & EVENT_DISCOVERY) {
+        finds += 1;
+        if (finds >= 3) afterFind = 0;
+      } else if (afterFind >= 0) {
         afterFind += STEP;
-        if (afterFind >= PLAY_AFTER_FIRST_FIND_SECONDS) break;
+        const nearHelion = Math.hypot(world.state.ship.x, world.state.ship.y) < 900;
+        if ((afterFind >= PLAY_AFTER_THIRD_FIND_SECONDS && nearHelion) || afterFind >= 3.0) break;
       }
     }
-    return { screen: world.state.over ? SCREEN_OVER : SCREEN_PLAY, best: world.state.credits };
+    return { screen: world.state.over ? SCREEN_OVER : SCREEN_PLAY, best: world.state.credits, zoom: 0.5 };
   }
-  const limit = name === 'end' ? END_LIMIT_SECONDS : SCAN_SECONDS;
-  let events = 0;
-  for (let index = 0; index < limit / STEP; index += 1) {
-    events = world.step(STEP, autopilot(world));
+  // The scan scene freezes mid-scan on the Shard itself: the crystal, the
+  // scan ring, the pulse — the most dramatic site in the Reach. It surveys
+  // two nearer worlds first, so the log and the bonuses are already alive
+  // in the frame when the Shard's scan starts.
+  if (name === 'scan') {
+    for (let index = 0; index < SCAN_LIMIT_SECONDS / STEP; index += 1) {
+      world.step(STEP, autopilot(world));
+      if (world.state.over) break;
+      if (world.state.discovered.length >= 2) break;
+    }
+    for (let index = 0; index < SCAN_LIMIT_SECONDS / STEP; index += 1) {
+      world.step(STEP, autopilot(world, 'shard'));
+      if (world.state.over) break;
+      if (world.state.scan !== null && world.state.scan.progress > 0.45) break;
+    }
+    return { screen: world.state.over ? SCREEN_OVER : SCREEN_PLAY, best: world.state.credits, zoom: 0.7 };
+  }
+  // The dock scene freezes while the tanks fill at Haven: station ring,
+  // docking lights, refuel banner, pods drifting nearby. The tanks start
+  // half gone — a mid-mission return, not the launch — so the pilot flies
+  // out, surveys, and comes home for fuel instead of winning first.
+  if (name === 'dock') {
+    world.state.fuel = 55;
+    for (let index = 0; index < DOCK_LIMIT_SECONDS / STEP; index += 1) {
+      world.step(STEP, autopilot(world, null, true));
+      if (world.state.over) break;
+      const haven = world.state.sites[0];
+      const d = Math.hypot(world.state.ship.x - haven.x, world.state.ship.y - haven.y);
+      const speed = Math.hypot(world.state.ship.vx, world.state.ship.vy);
+      // The ship spawns beside Haven, so only count a refuel after it has
+      // flown out, surveyed, and come home for fuel.
+      if (world.state.refueling && d < REFUEL_RANGE && speed < 60
+        && world.state.discovered.length > 0 && world.state.time > 10) break;
+    }
+    return { screen: world.state.over ? SCREEN_OVER : SCREEN_PLAY, best: world.state.credits, zoom: 0.9 };
+  }
+  // The end scene plays to the win, pulled back so the surveyed system shows
+  // around the result panel instead of vanishing behind it.
+  for (let index = 0; index < END_LIMIT_SECONDS / STEP; index += 1) {
+    const events = world.step(STEP, autopilot(world));
     if (events & EVENT_OVER) break;
-    // The scan scene freezes the instant a scan is mid-flight.
-    if (name === 'scan' && world.state.scan !== null && world.state.scan.progress > 0.45) break;
   }
-  const over = world.state.over;
-  return { screen: over ? SCREEN_OVER : SCREEN_PLAY, best: world.state.credits };
+  return { screen: SCREEN_OVER, best: world.state.credits, zoom: 0.7 };
 }

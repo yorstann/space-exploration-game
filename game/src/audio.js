@@ -69,6 +69,15 @@ export function createAudio() {
     unlock,
     scanPing() { blip(880, 0.5, 'sine', 0.08, 1760); },
     discovery() { blip(523, 0.18, 'triangle', 0.1); window.setTimeout(() => blip(784, 0.3, 'triangle', 0.1), 140); },
+    // The Wanderer's signal: three high pings climbing, nothing else in the
+    // game sounds like it, so the pilot knows a ninth world just opened.
+    signal() {
+      blip(1046, 0.22, 'sine', 0.09);
+      window.setTimeout(() => blip(1318, 0.22, 'sine', 0.09), 130);
+      window.setTimeout(() => blip(1568, 0.4, 'sine', 0.09), 260);
+    },
+    // A cracked fuel pod: a short low blip, quieter than a discovery.
+    pod() { blip(392, 0.12, 'sine', 0.07, 523); },
     alarm() { blip(196, 0.35, 'square', 0.05, 147); },
     click() { blip(660, 0.07, 'sine', 0.06); },
     setThrust,

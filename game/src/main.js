@@ -9,7 +9,8 @@
 // window.__errors so a headless playtest can read it back.
 import { BEST_KEY, STEP } from './config.js';
 import { createRandom } from './random.js';
-import { createWorld, EVENT_DISCOVERY, EVENT_HAZARD, EVENT_OVER, EVENT_SCAN_START } from './world.js';
+import { createWorld, EVENT_DISCOVERY, EVENT_HAZARD, EVENT_OVER, EVENT_POD, EVENT_SCAN_START } from './world.js';
+import { EVENT_SIGNAL } from './survey.js';
 import { createInput } from './input.js';
 import { createAudio } from './audio.js';
 import { createRenderer, SCREEN_OVER, SCREEN_PAUSED, SCREEN_PLAY, SCREEN_TITLE } from './render.js';
@@ -58,7 +59,9 @@ function runShot(name) {
   const scene = stageShot(name, world);
   let painted = 0;
   function paint() {
-    renderer.draw(world.state, scene.screen, scene.best);
+    // Shots pull the camera back (scene.zoom < 1) so the cover shows the
+    // star, several worlds and the whole HUD in one frame.
+    renderer.draw(world.state, scene.screen, scene.best, scene.zoom ?? 1);
     painted += 1;
     if (painted < 2) requestAnimationFrame(paint);
     else window.__shotReady = true;
@@ -92,6 +95,13 @@ function runGame() {
       audio.discovery();
       const lastLog = world.state.log[world.state.log.length - 1];
       if (lastLog) announce(lastLog.text);
+    }
+    if (events & EVENT_SIGNAL) {
+      audio.signal();
+      announce('A new signal — PALE WANDERER at the far edge of the Reach.');
+    }
+    if (events & EVENT_POD) {
+      audio.pod();
     }
     if (events & EVENT_HAZARD) {
       const now = performance.now();

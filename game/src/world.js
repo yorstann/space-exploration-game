@@ -2,16 +2,18 @@
 // decision. Fixed-step only — no wall-clock time, no Math.random — so a seeded
 // run replays exactly, shot for shot.
 import {
-  CREDIT_TARGET, FUEL_BURN, FUEL_MAX, HULL_MAX, MISSION_SECONDS, REFUEL_RANGE,
-  SCAN_RANGE, SCAN_SECONDS, SHIP_DRAG, SHIP_THRUST, SHIP_TURN, SITES, STEP,
-  WORLD_RADIUS,
+  CREDIT_TARGET, FUEL_BURN, FUEL_MAX, HULL_MAX, MISSION_SECONDS, POD_COUNT,
+  POD_FUEL, POD_RICH_FUEL, REFUEL_RANGE, SCAN_RANGE, SCAN_SECONDS, SHIP_DRAG,
+  SHIP_THRUST, SHIP_TURN, SITES, STEP, WORLD_RADIUS,
 } from './config.js';
+import { applySurveyBonus, EVENT_SIGNAL } from './survey.js';
 
 export const EVENT_DISCOVERY = 1;
 export const EVENT_OVER = 2;
 export const EVENT_SCAN_START = 4;
 export const EVENT_HAZARD = 8;
 export const EVENT_REFUEL = 16;
+export const EVENT_POD = 32;
 
 const ASTEROID_COUNT = 32;
 const BELT_INNER = 1000;
@@ -26,6 +28,13 @@ function angleDiff(a, b) {
 }
 
 function sitePosition(site, time) {
+  // The comet does not sit on its orbit: it races around the Reach on a fast,
+  // stretched path, so catching it is a chase, not a commute.
+  if (site.kind === 'comet') {
+    const angle = site.angle + time * 0.11;
+    const radius = site.orbit + Math.sin(time * 0.07) * 140;
+    return { x: Math.cos(angle) * radius, y: Math.sin(angle) * radius * 0.82 };
+  }
   const angle = site.angle + time * 0.02 * (340 / site.orbit);
   return { x: Math.cos(angle) * site.orbit, y: Math.sin(angle) * site.orbit * 0.82 };
 }
@@ -42,6 +51,10 @@ export function createWorld(random) {
     ship: { x: 0, y: 0, vx: 0, vy: 0, angle: -Math.PI / 2 },
     sites: [],
     asteroids: [],
+    pods: [],
+    bonuses: {},
+    scanRange: SCAN_RANGE,
+    shake: 0,
     particles: [],
     scan: null,
     scanPulse: null,
@@ -51,6 +64,7 @@ export function createWorld(random) {
     won: false,
     overReason: '',
     thrusting: false,
+    refueling: false,
     hazardNear: '',
   };
 
@@ -73,6 +87,21 @@ export function createWorld(random) {
         shade: 90 + Math.floor(random.next() * 70),
       });
     }
+    // Fuel pods: drifting ice the Kestrel can crack for tanks, scattered
+    // between the orbits so a low-fuel pilot always has a nearer choice than
+    // the long haul home to Haven.
+    state.pods = [];
+    for (let i = 0; i < POD_COUNT; i += 1) {
+      const angle = random.next() * TWO_PI;
+      const radius = 520 + random.next() * 1480;
+      state.pods.push({
+        x: Math.cos(angle) * radius, y: Math.sin(angle) * radius * 0.82,
+        phase: random.next() * TWO_PI,
+      });
+    }
+    state.bonuses = {};
+    state.scanRange = SCAN_RANGE;
+    state.shake = 0;
     state.particles = [];
     state.scan = null;
     state.scanPulse = null;
@@ -82,6 +111,7 @@ export function createWorld(random) {
     state.won = false;
     state.overReason = '';
     state.thrusting = false;
+    state.refueling = false;
     state.hazardNear = '';
     const haven = state.sites[0];
     const pos = sitePosition(haven, 0);
@@ -124,9 +154,24 @@ export function createWorld(random) {
     state.discovered.push(site.id);
     state.credits += site.value;
     logLine(site.found);
+    // The find pays twice: its credits, and the bonus that changes the next
+    // leg of the route. A gold burst marks the spot.
+    const bonus = applySurveyBonus(state, site);
+    for (const line of bonus.lines) logLine(line);
+    for (let i = 0; i < 26; i += 1) {
+      const a = random.next() * TWO_PI;
+      const speed = 40 + random.next() * 130;
+      state.particles.push({
+        x: site.x, y: site.y,
+        vx: Math.cos(a) * speed, vy: Math.sin(a) * speed,
+        life: 0.7 + random.next() * 0.5, age: 0, gold: true,
+      });
+    }
     state.banner = { title: 'DISCOVERY', sub: site.name, detail: site.blurb, t: 0 };
-    if (state.credits >= CREDIT_TARGET) return endGame(true, 'Chart complete — 1,200 credits banked. The Reach is yours.');
-    return EVENT_DISCOVERY;
+    let events = EVENT_DISCOVERY;
+    if (bonus.signal) events |= EVENT_SIGNAL;
+    if (state.credits >= CREDIT_TARGET) return endGame(true, 'Chart complete — 1,800 credits banked. The Reach is yours.');
+    return events;
   }
 
   function endGame(won, reason) {
@@ -150,6 +195,8 @@ export function createWorld(random) {
       state.banner.t += dt;
       if (state.banner.t > 3.2) state.banner = null;
     }
+    // Screen shake decays every step; a hit sets it, time settles it.
+    state.shake = Math.max(0, state.shake - dt * 26);
 
     // Sites drift slowly along their orbits; asteroids creep around the belt.
     for (const site of state.sites) {
@@ -219,9 +266,10 @@ export function createWorld(random) {
     if (state.particles.length > 220) state.particles.splice(0, state.particles.length - 220);
 
     // Scanning: E (or a click on a close site) starts it; hold still-ish and it lands.
+    // Verdania's wide-scan bonus stretches the range a scan can start from.
     if (control.scan && state.scan === null) {
       const near = nearestSite(ship.x, ship.y, true);
-      if (near !== null && near.distance < SCAN_RANGE) events |= startScan(near.site);
+      if (near !== null && near.distance < state.scanRange) events |= startScan(near.site);
     }
     if (state.scan !== null) {
       state.scan.progress += dt / SCAN_SECONDS;
@@ -234,15 +282,33 @@ export function createWorld(random) {
     const haven = state.sites[0];
     const havenD = Math.hypot(ship.x - haven.x, ship.y - haven.y);
     const speed = Math.hypot(ship.vx, ship.vy);
+    state.refueling = false;
     if (havenD < REFUEL_RANGE && speed < 90 && state.fuel < FUEL_MAX) {
       state.fuel = Math.min(FUEL_MAX, state.fuel + 40 * dt);
+      state.refueling = true;
       events |= EVENT_REFUEL;
     }
 
+    // Fuel pods: drift close and the Kestrel cracks the ice for its tanks.
+    // The pickup radius is generous on purpose — a pod is a lifeline, and a
+    // pilot lining up on one at speed should not have to thread a needle.
+    for (let i = state.pods.length - 1; i >= 0; i -= 1) {
+      const pod = state.pods[i];
+      if (Math.hypot(ship.x - pod.x, ship.y - pod.y) < 60) {
+        const gain = state.bonuses.richPods ? POD_RICH_FUEL : POD_FUEL;
+        state.fuel = Math.min(FUEL_MAX, state.fuel + gain);
+        state.pods.splice(i, 1);
+        logLine(`Fuel pod cracked — tanks +${gain}.`);
+        events |= EVENT_POD;
+      }
+    }
+
     // Hazards: Cinder cooks the hull, the Shard irradiates it, rocks hit hard.
+    // Cinder's salvaged heat shielding takes the lava out of the equation.
     state.hazardNear = '';
     for (const site of state.sites) {
       if (site.hazard === 'none') continue;
+      if (site.hazard === 'heat' && state.bonuses.heatShield) continue;
       const d = Math.hypot(ship.x - site.x, ship.y - site.y) - site.radius;
       if (d < 110) {
         state.hazardNear = site.hazard;
@@ -256,6 +322,7 @@ export function createWorld(random) {
       const d = Math.hypot(ship.x - rx, ship.y - ry);
       if (d < rock.size + 11) {
         state.hull = Math.max(0, state.hull - 8);
+        state.shake = 10;
         ship.vx = (ship.x - rx) / (d || 1) * 160;
         ship.vy = (ship.y - ry) / (d || 1) * 160;
         rock.radius += 26;

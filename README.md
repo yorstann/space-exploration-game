@@ -4,7 +4,7 @@
 [![rank](https://make.fun/badge/best-space-exploration-game-20261204-1200/yorstann/space-exploration-game/rank.svg)](https://make.fun/bounty/best-space-exploration-game-20261204-1200/leaderboard?utm_source=github&utm_medium=readme&utm_campaign=best-space-exploration-game-20261204-1200)
 [![reward](https://make.fun/badge/best-space-exploration-game-20261204-1200/yorstann/space-exploration-game/reward.svg)](https://make.fun/bounty/best-space-exploration-game-20261204-1200?utm_source=github&utm_medium=readme&utm_campaign=best-space-exploration-game-20261204-1200)
 
-ASTRA SURVEY — pilot the survey ship Kestrel across the Vela Reach, scan six worlds, a derelict and a crystal anomaly, and bank 1,200 credits before the six-minute survey window closes.
+ASTRA SURVEY II — pilot the survey ship Kestrel across the Vela Reach, scan nine worlds, a derelict and a crystal anomaly, and bank 1,800 credits before the six-minute survey window closes. Every world you survey pays a bonus that changes the next leg of the route — and the Shard hides a ninth world no chart has ever shown.
 
 ## Run it
 
@@ -21,7 +21,7 @@ Then open http://localhost:8080 in desktop Chrome. No build step, no network req
 - **Click** — set a nav beacon; **hold SPACE** to autopilot toward it
 - **P** — pause, **ENTER** — launch / fly again
 
-Fuel burns on thrust — dock slow at Haven Station to refuel. Cinder's heat and the Shard's radiation eat your hull, and the asteroid belt between the orbits hits hard. Every discovery is written to the on-screen log.
+Fuel burns on thrust — crack drifting fuel pods for tanks, or dock slow at Haven Station to refuel. Cinder's heat and the Shard's radiation eat your hull, and the asteroid belt between the orbits hits hard. Every discovery is written to the on-screen log, and the system chart in the corner shows the whole Reach: what is surveyed, what is left, and where the pods drift.
 
 ---
 

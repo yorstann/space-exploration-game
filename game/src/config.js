@@ -4,7 +4,7 @@ export const VIEW_WIDTH = 1280;
 export const VIEW_HEIGHT = 800;
 export const STEP = 1 / 60;
 export const MISSION_SECONDS = 360;
-export const CREDIT_TARGET = 1200;
+export const CREDIT_TARGET = 1800;
 export const SHIP_THRUST = 300;
 export const SHIP_TURN = 3.6;
 export const SHIP_DRAG = 0.45;
@@ -14,7 +14,10 @@ export const HULL_MAX = 100;
 export const SCAN_RANGE = 280;
 export const SCAN_SECONDS = 1.2;
 export const REFUEL_RANGE = 170;
-export const WORLD_RADIUS = 2150;
+export const WORLD_RADIUS = 2400;
+export const POD_COUNT = 6;
+export const POD_FUEL = 25;
+export const POD_RICH_FUEL = 40;
 export const BEST_KEY = 'astra-survey-best-credits';
 
 // The Vela Reach: one star, one home station, six places worth reaching. Each
@@ -51,6 +54,18 @@ export const SITES = [
     found: 'Glaciem — subsurface sea found (+240 cr).',
   },
   {
+    id: 'halcyon', name: 'HALCYON', kind: 'gas', color: '#e8b45a', accent: '#ffe9b0',
+    orbit: 1560, angle: 2.0, radius: 58, value: 300, hazard: 'none',
+    blurb: 'A ringed gas giant. Its storm lanes hide the belt’s safe passages.',
+    found: 'Halcyon — ring system charted (+300 cr).',
+  },
+  {
+    id: 'ilya', name: 'COMET ILYA', kind: 'comet', color: '#a8e6ff', accent: '#ffffff',
+    orbit: 1750, angle: 4.8, radius: 22, value: 260, hazard: 'none',
+    blurb: 'A fast comet, ice-bright. Catch it and crack its tanks.',
+    found: 'Comet Ilya — ice harvested (+260 cr).',
+  },
+  {
     id: 'meridian', name: 'SS MERIDIAN', kind: 'derelict', color: '#c9a86a', accent: '#ffe9b0',
     orbit: 1680, angle: 3.3, radius: 30, value: 280, hazard: 'none',
     blurb: 'A dead colony ship, drifting silent for forty years.',
@@ -63,3 +78,22 @@ export const SITES = [
     found: 'The Shard — harmonics recorded (+320 cr).',
   },
 ];
+
+// The ninth world is not on any chart at launch: only the Shard's harmonics
+// reveal it, far out past the belt, worth more than any world before it.
+export const WANDERER = {
+  id: 'wanderer', name: 'PALE WANDERER', kind: 'rogue', color: '#9d8fd0', accent: '#d8ccff',
+  orbit: 2250, angle: 5.9, radius: 30, value: 400, hazard: 'none',
+  blurb: 'A rogue planet, cold and unlit. Nobody has ever surveyed it.',
+  found: 'Pale Wanderer — the ninth world (+400 cr).',
+};
+
+// Short labels for the survey bonuses the HUD shows once each is earned.
+export const BONUS_LABELS = {
+  podsMarked: 'PODS MARKED',
+  heatShield: 'HEAT SHIELD',
+  wideScan: 'WIDE SCAN',
+  richPods: 'RICH PODS',
+  thinBelt: 'THIN BELT',
+  wanderer: 'WANDERER SIGNAL',
+};

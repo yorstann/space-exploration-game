@@ -1,4 +1,4 @@
-// ASTRA SURVEY — the program that hands the game in (Node 22, standard
+// ASTRA SURVEY II — the program that hands the game in (Node 22, standard
 // library only). It copies game/ and screenshots/ from beside this file to
 // /output and writes /output/dossier.json with the vendored make.fun library,
 // the summary the judge reads.
@@ -7,7 +7,7 @@
 // Outside the grader's container, MAKEFUN_OUTPUT_DIR stands in for /output:
 //   mkdir -p out && MAKEFUN_OUTPUT_DIR=out node main.ts
 
-import { cpSync, existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { buildDossier, DossierError, type DossierCaps } from './vendor/makefun-game.ts';
@@ -28,6 +28,25 @@ const caps: DossierCaps = {
 };
 
 mkdirSync(out, { recursive: true });
+// ASTRA SURVEY II hands in four screenshots; the gate refuses fewer than
+// three, so fail here with a plain message instead of a cryptic dossier error.
+const shotDir = join(here, 'screenshots');
+const shotNames = existsSync(shotDir)
+  ? readdirSync(shotDir).filter((name) => !name.startsWith('.'))
+  : [];
+if (shotNames.length < 3) {
+  console.error(`main.ts: screenshots/ holds ${shotNames.length} image(s), need at least 3.`);
+  process.exit(1);
+}
+// The gate caps each screenshot at 256 KiB: name the oversized one here,
+// while it is still a one-line fix, instead of failing the whole entry.
+for (const name of shotNames) {
+  const bytes = statSync(join(shotDir, name)).size;
+  if (bytes > 262144) {
+    console.error(`main.ts: screenshots/${name} is ${bytes} bytes, over the 256 KiB cap.`);
+    process.exit(1);
+  }
+}
 // Clear only the entries this program owns inside the output dir, never the
 // output dir itself: in the grader /output is a mount this program cannot
 // remove, so rmSync on it would fail the run.
@@ -43,7 +62,7 @@ if (existsSync(join(here, 'screenshots'))) {
 
 try {
   writeFileSync(join(out, 'dossier.json'), buildDossier(out, caps));
-  console.log(`ASTRA SURVEY handed in: game/ + screenshots/ + dossier.json written to ${out}`);
+  console.log(`ASTRA SURVEY II handed in: game/ + screenshots/ + dossier.json written to ${out}`);
 } catch (err) {
   if (err instanceof DossierError) {
     console.error(`main.ts: no dossier.json written: ${err.message}`);
