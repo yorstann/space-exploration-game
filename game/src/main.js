@@ -59,8 +59,8 @@ function runShot(name) {
   const scene = stageShot(name, world);
   let painted = 0;
   function paint() {
-    // Shots pull the camera back (scene.zoom < 1) so the cover shows the
-    // star, several worlds and the whole HUD in one frame.
+    // Shots frame each scene close (see camera.js), so the cover shows the
+    // ship, the star and a world in one frame instead of a black field.
     renderer.draw(world.state, scene.screen, scene.best, scene.zoom ?? 1);
     painted += 1;
     if (painted < 2) requestAnimationFrame(paint);

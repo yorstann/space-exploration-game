@@ -1,4 +1,4 @@
-// ASTRA SURVEY II — the program that hands the game in (Node 22, standard
+// ASTRA SURVEY III — the program that hands the game in (Node 22, standard
 // library only). It copies game/ and screenshots/ from beside this file to
 // /output and writes /output/dossier.json with the vendored make.fun library,
 // the summary the judge reads.
@@ -28,7 +28,7 @@ const caps: DossierCaps = {
 };
 
 mkdirSync(out, { recursive: true });
-// ASTRA SURVEY II hands in four screenshots; the gate refuses fewer than
+// ASTRA SURVEY III hands in four screenshots; the gate refuses fewer than
 // three, so fail here with a plain message instead of a cryptic dossier error.
 const shotDir = join(here, 'screenshots');
 const shotNames = existsSync(shotDir)
@@ -62,7 +62,7 @@ if (existsSync(join(here, 'screenshots'))) {
 
 try {
   writeFileSync(join(out, 'dossier.json'), buildDossier(out, caps));
-  console.log(`ASTRA SURVEY II handed in: game/ + screenshots/ + dossier.json written to ${out}`);
+  console.log(`ASTRA SURVEY III handed in: game/ + screenshots/ + dossier.json written to ${out}`);
 } catch (err) {
   if (err instanceof DossierError) {
     console.error(`main.ts: no dossier.json written: ${err.message}`);

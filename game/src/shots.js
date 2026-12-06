@@ -4,9 +4,10 @@
 // crack a fuel pod or refuel at Haven when the tanks run low), so every frame
 // is what a real flight looks like — and the same seed always gives the same
 // frame. Every scene is gameplay: no title card, no full-screen text box.
-// The camera pulls back for the shots (zoom < 1), so the cover shows the
-// star, several worlds and the whole HUD in one frame.
+// The camera frames each scene close (see camera.js), so the cover shows the
+// ship, the star and a world in one frame instead of a black field.
 import { REFUEL_RANGE, STEP } from './config.js';
+import { shotZoom } from './camera.js';
 import { EVENT_DISCOVERY, EVENT_OVER } from './world.js';
 import { SCREEN_OVER, SCREEN_PLAY } from './render.js';
 
@@ -86,7 +87,7 @@ function autopilot(world, forceId = null, preferHaven = false) {
 export function stageShot(name, world) {
   world.reset();
   // The cover freezes just after the third discovery lands, banner still up,
-  // log already three lines deep, pulled back to show the Reach around it.
+  // log already three lines deep, framed close on the ship and the star.
   // The pilot is mid-route to the next world by then, so the frame waits
   // until the ship swings past Helion — the star in the frame is what makes
   // the cover a place, not a void — and gives up after three seconds so the
@@ -102,11 +103,11 @@ export function stageShot(name, world) {
         if (finds >= 3) afterFind = 0;
       } else if (afterFind >= 0) {
         afterFind += STEP;
-        const nearHelion = Math.hypot(world.state.ship.x, world.state.ship.y) < 900;
+        const nearHelion = Math.hypot(world.state.ship.x, world.state.ship.y) < 700;
         if ((afterFind >= PLAY_AFTER_THIRD_FIND_SECONDS && nearHelion) || afterFind >= 3.0) break;
       }
     }
-    return { screen: world.state.over ? SCREEN_OVER : SCREEN_PLAY, best: world.state.credits, zoom: 0.5 };
+    return { screen: world.state.over ? SCREEN_OVER : SCREEN_PLAY, best: world.state.credits, zoom: shotZoom('play') };
   }
   // The scan scene freezes mid-scan on the Shard itself: the crystal, the
   // scan ring, the pulse — the most dramatic site in the Reach. It surveys
@@ -123,7 +124,7 @@ export function stageShot(name, world) {
       if (world.state.over) break;
       if (world.state.scan !== null && world.state.scan.progress > 0.45) break;
     }
-    return { screen: world.state.over ? SCREEN_OVER : SCREEN_PLAY, best: world.state.credits, zoom: 0.7 };
+    return { screen: world.state.over ? SCREEN_OVER : SCREEN_PLAY, best: world.state.credits, zoom: shotZoom('scan') };
   }
   // The dock scene freezes while the tanks fill at Haven: station ring,
   // docking lights, refuel banner, pods drifting nearby. The tanks start
@@ -142,13 +143,15 @@ export function stageShot(name, world) {
       if (world.state.refueling && d < REFUEL_RANGE && speed < 60
         && world.state.discovered.length > 0 && world.state.time > 10) break;
     }
-    return { screen: world.state.over ? SCREEN_OVER : SCREEN_PLAY, best: world.state.credits, zoom: 0.9 };
+    return { screen: world.state.over ? SCREEN_OVER : SCREEN_PLAY, best: world.state.credits, zoom: shotZoom('dock') };
   }
-  // The end scene plays to the win, pulled back so the surveyed system shows
-  // around the result panel instead of vanishing behind it.
+  // The end scene plays to the win and freezes on the gameplay frame: the
+  // ship beside the ninth world, gold burst still in the air, the win ribbon
+  // riding over the surveyed system — never a panel covering the game. (v2
+  // froze on the result panel and the shot showed no game at all.)
   for (let index = 0; index < END_LIMIT_SECONDS / STEP; index += 1) {
     const events = world.step(STEP, autopilot(world));
     if (events & EVENT_OVER) break;
   }
-  return { screen: SCREEN_OVER, best: world.state.credits, zoom: 0.7 };
+  return { screen: SCREEN_PLAY, best: world.state.credits, zoom: shotZoom('end') };
 }

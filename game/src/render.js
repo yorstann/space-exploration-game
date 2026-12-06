@@ -4,8 +4,28 @@
 // nebulae give every corner of the Reach its own colour. All colours are flat
 // canvas gradients — no image files, nothing fetched.
 import { BONUS_LABELS, VIEW_HEIGHT, VIEW_WIDTH } from './config.js';
+import { clampLabelX } from './camera.js';
 import { createRandom } from './random.js';
 import { drawSystemMap } from './minimap.js';
+
+// The HUD panels a label must never sit behind: the top bar, the discovery
+// log (and its bonuses line), the minimap, and the hints bar at the foot.
+// The panels are semi-transparent, so a label underneath shows through as
+// ghost text over the log — a planet drifting behind one keeps its art but
+// drops its labels, which reads as a background world instead of a bug.
+const HUD_RECTS = [
+  { x: 0, y: 0, w: VIEW_WIDTH, h: 52 },
+  { x: 964, y: 64, w: 304, h: 258 },
+  { x: 16, y: 602, w: 224, h: 168 },
+  { x: 0, y: 770, w: VIEW_WIDTH, h: 30 },
+];
+
+function labelOverlapsHud(cx, y, halfWidth) {
+  return HUD_RECTS.some(
+    (rect) => cx + halfWidth > rect.x && cx - halfWidth < rect.x + rect.w
+      && y > rect.y && y - 13 < rect.y + rect.h,
+  );
+}
 
 export const SCREEN_TITLE = 'title';
 export const SCREEN_PLAY = 'play';
@@ -449,22 +469,57 @@ export function createRenderer(canvas) {
       ctx.stroke();
     }
 
-    // Name, state and range: readable at a glance, even shrunk.
+    // Name, state and range: readable at a glance, even shrunk. The centre
+    // is clamped so a label never runs off the frame's left or right edge —
+    // the HAVEN label used to clip whenever the station drifted out to the
+    // right. The labels also stack on whichever side has room: a planet
+    // hugging the top edge wears its name underneath, one hugging the
+    // bottom edge wears it on top, so nothing is ever cut by the top bar
+    // or the hints bar at the foot of the screen.
+    const nameAbove = p.y - r - 10 >= 66;
+    const subBelow = p.y + r + 18 <= 764;
+    let nameY;
+    let subY;
+    if (!nameAbove) {
+      nameY = p.y + r + 18;
+      subY = p.y + r + 36;
+    } else if (!subBelow) {
+      nameY = p.y - r - 28;
+      subY = p.y - r - 10;
+    } else {
+      nameY = p.y - r - 10;
+      subY = p.y + r + 18;
+    }
     ctx.font = 'bold 13px system-ui, sans-serif';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'alphabetic';
-    ctx.fillStyle = site.surveyed ? '#8fe388' : '#eaf2ff';
-    ctx.fillText(site.name, p.x, p.y - r - 10);
+    const nameWidth = ctx.measureText(site.name).width;
+    const nameX = clampLabelX(p.x, nameWidth);
     ctx.font = '11px system-ui, sans-serif';
+    let sub = '';
+    let subColor = '#8fd3ff';
     if (site.surveyed) {
-      ctx.fillStyle = '#8fe388';
-      ctx.fillText('✓ SURVEYED', p.x, p.y + r + 18);
+      sub = '✓ SURVEYED';
+      subColor = '#8fe388';
     } else if (site.value > 0) {
-      ctx.fillStyle = '#ffd678';
-      ctx.fillText(`◈ ${site.value} cr`, p.x, p.y + r + 18);
+      sub = `◈ ${site.value} cr`;
+      subColor = '#ffd678';
     } else {
-      ctx.fillStyle = '#8fd3ff';
-      ctx.fillText('REFUEL', p.x, p.y + r + 18);
+      sub = 'REFUEL';
+    }
+    const subWidth = ctx.measureText(sub).width;
+    const subX = clampLabelX(p.x, subWidth);
+    // Labels that would land on a HUD panel are dropped, not drawn through
+    // the glass: the planet stays visible, the log stays clean.
+    if (!labelOverlapsHud(nameX, nameY, nameWidth / 2)) {
+      ctx.font = 'bold 13px system-ui, sans-serif';
+      ctx.fillStyle = site.surveyed ? '#8fe388' : '#eaf2ff';
+      ctx.fillText(site.name, nameX, nameY);
+    }
+    if (!labelOverlapsHud(subX, subY, subWidth / 2)) {
+      ctx.font = '11px system-ui, sans-serif';
+      ctx.fillStyle = subColor;
+      ctx.fillText(sub, subX, subY);
     }
   }
 
@@ -519,12 +574,12 @@ export function createRenderer(canvas) {
       ctx.fill();
     }
     // The Kestrel: a dart silhouette with swept wings, white hull, amber trim,
-    // a glass canopy and twin wing stripes — bigger than before, so the pilot
-    // reads it at a glance even zoomed out.
+    // a glass canopy and twin wing stripes — drawn big, so the pilot reads it
+    // at a glance even shrunk to the contact sheet.
     ctx.save();
     ctx.translate(p.x, p.y);
     ctx.rotate(ship.angle);
-    ctx.scale(1.3 * zoom, 1.3 * zoom);
+    ctx.scale(2.0 * zoom, 2.0 * zoom);
     ctx.fillStyle = '#eef3ff';
     ctx.beginPath();
     ctx.moveTo(20, 0);
@@ -714,19 +769,27 @@ export function createRenderer(canvas) {
       ctx.fillText(text, logX + 12, logY + 44 + i * 24);
     });
 
-    // Survey bonuses earned so far, one line under the log: the depth the
-    // pilot has unlocked, readable in a single glance.
+    // Survey bonuses earned so far, under the log: the depth the pilot has
+    // unlocked, readable in a single glance. A long list wraps to a second
+    // line instead of cutting off mid-word — the v2 line ended in "WIDE S…".
     const earned = Object.keys(BONUS_LABELS).filter((key) => state.bonuses[key]);
-    const bonusText = earned.length === 0
-      ? 'SURVEY BONUSES — none yet · scan a world'
-      : `BONUSES  ${earned.map((key) => BONUS_LABELS[key]).join(' · ')}`;
     ctx.fillStyle = earned.length === 0 ? '#7d90b5' : '#8fe388';
     ctx.font = 'bold 11px system-ui, sans-serif';
     ctx.textAlign = 'left';
-    let bonusLine = bonusText;
-    while (bonusLine.length > 1 && ctx.measureText(bonusLine).width > 276) bonusLine = bonusLine.slice(0, -1);
-    if (bonusLine.length < bonusText.length) bonusLine = `${bonusLine.slice(0, -1)}…`;
-    ctx.fillText(bonusLine, logX + 12, logY + 218 + 18);
+    if (earned.length === 0) {
+      ctx.fillText('SURVEY BONUSES — none yet · scan a world', logX + 12, logY + 218 + 18);
+    } else {
+      const labels = earned.map((key) => BONUS_LABELS[key]);
+      const lines = ['BONUSES'];
+      for (const label of labels) {
+        const candidate = lines[lines.length - 1] === 'BONUSES' ? `BONUSES  ${label}` : `${lines[lines.length - 1]} · ${label}`;
+        if (ctx.measureText(candidate).width <= 276) lines[lines.length - 1] = candidate;
+        else lines.push(`  ${label}`);
+      }
+      lines.forEach((line, i) => {
+        ctx.fillText(line, logX + 12, logY + 218 + 18 + i * 16);
+      });
+    }
 
     // The system chart, bottom-left: the whole Reach in miniature.
     drawSystemMap(ctx, state, 16, VIEW_HEIGHT - 30 - 168, 210, 160);

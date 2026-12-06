@@ -179,7 +179,18 @@ export function createWorld(random) {
     state.over = true;
     state.won = won;
     state.overReason = reason;
-    logLine(won ? 'Mission complete. Kestrel is coming home.' : `Mission over — ${reason}`);
+    if (won) {
+      // The win rides as a banner over the gameplay frame in the end shot,
+      // so the victory reads without a panel hiding the surveyed system.
+      const surveyed = state.sites.filter((s) => s.surveyed && s.value > 0).length;
+      state.banner = {
+        title: 'CHART COMPLETE',
+        sub: 'CHART COMPLETE',
+        detail: `${state.credits} credits banked · ${surveyed}/9 sites surveyed — the Reach is yours.`,
+        t: 0,
+      };
+    }
+    logLine(won ? 'Mission complete — coming home.' : 'Mission over.');
     return EVENT_OVER;
   }
 

@@ -13,40 +13,40 @@ export function applySurveyBonus(state, site) {
   switch (site.id) {
     case 'thalassa':
       state.bonuses.podsMarked = true;
-      lines.push('Thalassa charts the currents — fuel pods marked on the chart.');
+      lines.push('Thalassa charts the currents.');
       break;
     case 'cinder':
       state.bonuses.heatShield = true;
-      lines.push('Cinder heat-shielding salvaged — the lava no longer cooks the hull.');
+      lines.push('Heat-shielding salvaged.');
       break;
     case 'verdania':
       state.bonuses.wideScan = true;
       state.scanRange = Math.round(SCAN_RANGE * 1.4);
-      lines.push('Verdania ring-charts — scan reach extended.');
+      lines.push('Scan reach extended.');
       break;
     case 'glaciem':
       state.bonuses.richPods = true;
-      lines.push('Glaciem meltwater — fuel pods yield more from now on.');
+      lines.push('Fuel pods yield more now.');
       break;
     case 'meridian':
       state.credits += 100;
-      lines.push('Meridian black box — salvage bonus +100 cr.');
+      lines.push('Salvage bonus +100 cr.');
       break;
     case 'halcyon':
       state.bonuses.thinBelt = true;
       state.asteroids.splice(0, Math.floor(state.asteroids.length / 2));
-      lines.push('Halcyon storm lanes — the asteroid belt thins out.');
+      lines.push('Asteroid belt thins out.');
       break;
     case 'ilya':
       state.fuel = Math.min(100, state.fuel + 40);
-      lines.push('Comet ice cracked — tanks +40 fuel.');
+      lines.push('Tanks +40 fuel.');
       break;
     case 'shard': {
       // The ninth world joins the chart: a new site the pilot can fly to.
       state.bonuses.wanderer = true;
       const found = state.sites.some((s) => s.id === WANDERER.id);
       if (!found) state.sites.push({ ...WANDERER, surveyed: false, x: 0, y: 0 });
-      lines.push('The Shard hums a new signal — PALE WANDERER at the far edge.');
+      lines.push('New signal — PALE WANDERER.');
       break;
     }
     default:

@@ -4,7 +4,7 @@
 [![rank](https://make.fun/badge/best-space-exploration-game-20261204-1200/yorstann/space-exploration-game/rank.svg)](https://make.fun/bounty/best-space-exploration-game-20261204-1200/leaderboard?utm_source=github&utm_medium=readme&utm_campaign=best-space-exploration-game-20261204-1200)
 [![reward](https://make.fun/badge/best-space-exploration-game-20261204-1200/yorstann/space-exploration-game/reward.svg)](https://make.fun/bounty/best-space-exploration-game-20261204-1200?utm_source=github&utm_medium=readme&utm_campaign=best-space-exploration-game-20261204-1200)
 
-ASTRA SURVEY II — pilot the survey ship Kestrel across the Vela Reach, scan nine worlds, a derelict and a crystal anomaly, and bank 1,800 credits before the six-minute survey window closes. Every world you survey pays a bonus that changes the next leg of the route — and the Shard hides a ninth world no chart has ever shown.
+ASTRA SURVEY III — pilot the survey ship Kestrel across the Vela Reach, scan nine worlds, a derelict and a crystal anomaly, and bank 1,800 credits before the six-minute survey window closes. Every world you survey pays a bonus that changes the next leg of the route — and the Shard hides a ninth world no chart has ever shown. v3 frames every shot close on the action (a ship you can actually see, a world filling the frame), ends on the win in the world instead of behind a panel, and never lets a label run off the screen.
 
 ## Run it
 
